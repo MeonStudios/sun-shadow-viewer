@@ -32,11 +32,16 @@ export function sunPosition(utcMs, lat, lon) {
 function mod(a, n) { return ((a % n) + n) % n; }
 
 /** Offset (ms) of a time zone from UTC at a given instant, e.g. +3600000 for CET. */
+const formatters = new Map();
 export function tzOffset(utcMs, timeZone) {
-  const f = new Intl.DateTimeFormat('en-US', {
-    timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit',
-  });
+  let f = formatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+    formatters.set(timeZone, f);
+  }
   const p = Object.fromEntries(f.formatToParts(new Date(utcMs)).map((x) => [x.type, x.value]));
   const wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
   return wall - Math.floor(utcMs / 1000) * 1000;
@@ -51,10 +56,18 @@ export function zonedToUtc(y, mo, d, h, mi, timeZone) {
 }
 
 /** Minutes after local midnight of sunrise and sunset (sun centre at the horizon, refraction included). */
+const timesCache = new Map();
 export function sunTimes(y, mo, d, lat, lon, timeZone) {
+  const key = [y, mo, d, lat, lon, timeZone].join('|');
+  if (!timesCache.has(key)) timesCache.set(key, computeSunTimes(y, mo, d, lat, lon, timeZone));
+  return timesCache.get(key);
+}
+
+function computeSunTimes(y, mo, d, lat, lon, timeZone) {
+  const midnight = zonedToUtc(y, mo, d, 0, 0, timeZone);
   let rise = null, set = null, prev = null;
   for (let m = 0; m <= 1440; m += 2) {
-    const alt = sunPosition(zonedToUtc(y, mo, d, 0, 0, timeZone) + m * 60000, lat, lon).altitude + 0.27;
+    const alt = sunPosition(midnight + m * 60000, lat, lon).altitude + 0.27;
     if (prev !== null) {
       if (prev < 0 && alt >= 0 && rise === null) rise = m - 2 + (2 * -prev) / (alt - prev);
       if (prev >= 0 && alt < 0) set = m - 2 + (2 * prev) / (prev - alt);

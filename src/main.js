@@ -80,7 +80,7 @@ function applyRotation() {
   ground.scale.set(size, size, 1);
   ground.position.set(bounds.center.x, 0, bounds.center.z);
   buildCompass();
-  updateSun();
+  if (state.date) updateSun();
 }
 
 function frameModel() {
@@ -123,17 +123,17 @@ function makeLabel(text) {
 }
 
 // ---------- State & UI ----------
-const now = new Date();
 const state = {
   site: SITES[0], lat: SITES[0].lat, lon: SITES[0].lon, timeZone: SITES[0].timeZone,
-  date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
-  minutes: 12 * 60,
+  date: '',
+  minutes: 12 * 60, // minutes after local midnight; fractional during playback for smooth motion
   rotation: 0,
   playing: false,
   speed: 60, // simulated minutes per real second
-  modelName: '',
+  rise: null, set: null,
 };
 const $ = (id) => document.getElementById(id);
+const DIRECTIONS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
 
 function pad(n) { return String(n).padStart(2, '0'); }
 function fmtMin(m) {
@@ -142,11 +142,40 @@ function fmtMin(m) {
   return `${pad(Math.floor(t / 60) % 24)}:${pad(t % 60)}`;
 }
 function ymd() { return state.date.split('-').map(Number); }
+function nowInZone() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: state.timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+  }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, minutes: +p.hour * 60 + +p.minute };
+}
+function dayRange() {
+  return { start: state.rise ?? 0, end: state.set ?? 1439 };
+}
+
+/** Recompute sunrise/sunset for the current date and site, and fit the slider to daylight. */
+function updateDay() {
+  const [y, mo, d] = ymd();
+  const t = sunTimes(y, mo, d, state.lat, state.lon, state.timeZone);
+  state.rise = t.rise; state.set = t.set;
+  const { start, end } = dayRange();
+  $('slider').min = Math.ceil(start);
+  $('slider').max = Math.floor(end);
+  state.minutes = THREE.MathUtils.clamp(state.minutes, Math.ceil(start), Math.floor(end));
+  $('sunrise').textContent = fmtMin(t.rise);
+  $('sunset').textContent = fmtMin(t.set);
+  $('date').value = state.date;
+  $('badgeDate').textContent = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+    .format(new Date(Date.UTC(y, mo - 1, d, 12)));
+  const md = state.date.slice(5);
+  const today = nowInZone().date;
+  document.querySelectorAll('#seasons button').forEach((b) =>
+    b.classList.toggle('active', b.dataset.day === 'today' ? state.date === today : b.dataset.day === md));
+  updateSun();
+}
 
 function updateSun() {
   const [y, mo, d] = ymd();
-  const h = Math.floor(state.minutes / 60), mi = state.minutes % 60;
-  const utc = zonedToUtc(y, mo, d, h, mi, state.timeZone);
+  const utc = zonedToUtc(y, mo, d, 0, 0, state.timeZone) + state.minutes * 60000;
   const { altitude, azimuth } = sunPosition(utc, state.lat, state.lon);
   const alt = altitude * Math.PI / 180, az = azimuth * Math.PI / 180;
   const dir = new THREE.Vector3(Math.cos(alt) * Math.sin(az), Math.sin(alt), -Math.cos(alt) * Math.cos(az));
@@ -167,20 +196,14 @@ function updateSun() {
   hemi.intensity = up ? 0.55 + 0.35 * k : 0.25;
   scene.background.set(COLORS.night).lerp(new THREE.Color(COLORS.sky), THREE.MathUtils.clamp((altitude + 6) / 12, 0, 1));
 
-  $('sunAlt').textContent = up ? `${altitude.toFixed(0)}°` : 'below horizon';
-  $('sunAz').textContent = up ? compassWord(azimuth) : '';
+  $('info').innerHTML = up
+    ? `Sun <b>${altitude.toFixed(0)}°</b> high, in the ${DIRECTIONS[Math.round(azimuth / 45) % 8]}`
+    : 'Sun is down';
   $('info').title = `Sun height ${altitude.toFixed(1)}°, direction ${azimuth.toFixed(1)}° from north`;
-  const t = sunTimes(y, mo, d, state.lat, state.lon, state.timeZone);
-  state.rise = t.rise; state.set = t.set;
-  $('sunrise').textContent = fmtMin(t.rise);
-  $('sunset').textContent = fmtMin(t.set);
-  $('timeLabel').textContent = fmtMin(state.minutes);
-  $('time').value = fmtMin(state.minutes);
-  $('slider').value = state.minutes;
-}
-
-function compassWord(a) {
-  return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(a / 45) % 8];
+  const label = fmtMin(state.minutes);
+  $('timeLabel').textContent = label;
+  if (document.activeElement !== $('time')) $('time').value = label;
+  $('slider').value = Math.round(state.minutes);
 }
 
 function selectSite(site) {
@@ -188,6 +211,7 @@ function selectSite(site) {
   $('site').value = site.id;
   $('site').title = `${site.lat.toFixed(5)}, ${site.lon.toFixed(5)} · ${site.timeZone}`;
   setModel(site.obj, site.model);
+  updateDay();
 }
 
 function alertBox(msg) {
@@ -198,70 +222,107 @@ function alertBox(msg) {
   alertBox.t = setTimeout(() => (el.hidden = true), 6000);
 }
 
-function initUI() {
-  $('date').value = state.date;
-  $('site').innerHTML = SITES.map((x) => `<option value="${x.id}">${x.name}</option>`).join('');
-  $('site').addEventListener('change', () => selectSite(SITES.find((x) => x.id === $('site').value)));
-  $('date').addEventListener('change', () => { if ($('date').value) { state.date = $('date').value; updateSun(); } });
-  $('time').addEventListener('change', () => {
-    const [h, m] = $('time').value.split(':').map(Number);
-    if (!isNaN(h)) { state.minutes = h * 60 + (m || 0); updateSun(); }
-  });
-  $('slider').addEventListener('input', () => { state.minutes = +$('slider').value; updateSun(); });
+function setMinutes(m) {
+  const { start, end } = dayRange();
+  state.minutes = THREE.MathUtils.clamp(m, Math.ceil(start), Math.floor(end));
+  if (state.playing) state.playFrac = state.minutes;
+  updateSun();
+}
 
-  $('preset').addEventListener('change', () => {
-    const v = $('preset').value;
-    $('preset').value = '';
-    if (v === 'now') {
-      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-        timeZone: state.timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-      }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-      state.date = `${parts.year}-${parts.month}-${parts.day}`;
-      state.minutes = +parts.hour * 60 + +parts.minute;
-    } else if (v.startsWith('d:')) {
-      state.date = `${ymd()[0]}-${v.slice(2)}`;
-    } else if (v.startsWith('t:')) {
-      const t = v.slice(2);
-      if (t === 'rise' && state.rise !== null) state.minutes = Math.ceil(state.rise);
-      else if (t === 'set' && state.set !== null) state.minutes = Math.floor(state.set);
-      else if (/^\d+$/.test(t)) state.minutes = +t * 60;
+function initUI() {
+  const n = nowInZone();
+  state.date = n.date;
+  $('site').innerHTML = SITES.map((x) => `<option value="${x.id}">${x.name}</option>`).join('');
+  $('site').hidden = SITES.length < 2;
+  $('site').addEventListener('change', () => selectSite(SITES.find((x) => x.id === $('site').value)));
+  $('date').addEventListener('change', () => { if ($('date').value) { state.date = $('date').value; updateDay(); } });
+
+  document.querySelectorAll('#seasons button').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (b.dataset.day === 'today') {
+        const t = nowInZone();
+        state.date = t.date;
+        state.minutes = t.minutes;
+      } else {
+        state.date = `${ymd()[0]}-${b.dataset.day}`;
+      }
+      updateDay();
+    }));
+
+  $('slider').addEventListener('input', () => setMinutes(+$('slider').value));
+  $('slider').addEventListener('keydown', (e) => {
+    if (e.key === 'PageUp' || e.key === 'PageDown') {
+      e.preventDefault();
+      setMinutes(Math.round(state.minutes) + (e.key === 'PageUp' ? 15 : -15));
     }
-    $('date').value = state.date;
-    updateSun();
   });
+  $('time').addEventListener('change', () => {
+    const m = $('time').value.trim().match(/^(\d{1,2})(?:[:.h]?(\d{2}))?$/);
+    if (m && +m[1] < 24 && +(m[2] || 0) < 60) setMinutes(+m[1] * 60 + +(m[2] || 0));
+    else alertBox('Type a time like 14:30');
+    $('time').value = fmtMin(state.minutes);
+  });
+  $('time').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('time').blur(); });
+  $('time').addEventListener('focus', () => $('time').select());
+  $('toRise').addEventListener('click', () => setMinutes(Math.ceil(dayRange().start)));
+  $('toSet').addEventListener('click', () => setMinutes(Math.floor(dayRange().end)));
+
   $('play').addEventListener('click', () => setPlaying(!state.playing));
   $('speed').addEventListener('change', () => (state.speed = +$('speed').value));
-
   $('frame').addEventListener('click', frameModel);
 
-  // Draggable, collapsible panel
+  // Draggable, collapsible panel; position and collapsed state are remembered.
   const panel = $('panel');
   const head = $('panelHead');
+  const saved = JSON.parse(localStorage.getItem('sunPanel') || '{}');
+  if (saved.left !== undefined) { panel.style.left = `${saved.left}px`; panel.style.top = `${saved.top}px`; }
+  if (saved.collapsed) panel.classList.add('collapsed');
+  const save = () => localStorage.setItem('sunPanel', JSON.stringify({
+    left: panel.offsetLeft, top: panel.offsetTop, collapsed: panel.classList.contains('collapsed'),
+  }));
+  const clampPanel = () => {
+    panel.style.left = `${THREE.MathUtils.clamp(panel.offsetLeft, 0, Math.max(0, innerWidth - 60))}px`;
+    panel.style.top = `${THREE.MathUtils.clamp(panel.offsetTop, 0, Math.max(0, innerHeight - 40))}px`;
+  };
+  const toggle = () => {
+    panel.classList.toggle('collapsed');
+    $('collapse').title = panel.classList.contains('collapsed') ? 'Expand' : 'Collapse';
+    save();
+  };
   let drag = null;
   head.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
-    drag = { x: e.clientX - panel.offsetLeft, y: e.clientY - panel.offsetTop };
+    drag = { x: e.clientX - panel.offsetLeft, y: e.clientY - panel.offsetTop, sx: e.clientX, sy: e.clientY, moved: false };
     head.setPointerCapture(e.pointerId);
+    head.classList.add('dragging');
   });
   head.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    panel.style.left = `${Math.max(0, Math.min(innerWidth - 60, e.clientX - drag.x))}px`;
-    panel.style.top = `${Math.max(0, Math.min(innerHeight - 30, e.clientY - drag.y))}px`;
+    if (Math.abs(e.clientX - drag.sx) + Math.abs(e.clientY - drag.sy) > 3) drag.moved = true;
+    if (!drag.moved) return;
+    panel.style.left = `${e.clientX - drag.x}px`;
+    panel.style.top = `${e.clientY - drag.y}px`;
+    clampPanel();
   });
-  head.addEventListener('pointerup', () => (drag = null));
-  $('collapse').addEventListener('click', () => {
-    panel.classList.toggle('collapsed');
-    $('collapse').textContent = panel.classList.contains('collapsed') ? '+' : '–';
+  head.addEventListener('pointerup', () => {
+    if (drag && !drag.moved) toggle();
+    else if (drag) save();
+    drag = null;
+    head.classList.remove('dragging');
   });
+  $('collapse').addEventListener('click', toggle);
+  window.addEventListener('resize', clampPanel);
+  clampPanel();
 }
 
 function setPlaying(on) {
   state.playing = on;
-  $('play').textContent = on ? '❚❚' : '▶';
+  $('icoPlay').hidden = on;
+  $('icoPause').hidden = !on;
+  $('play').title = on ? 'Pause' : 'Play the day';
   if (on) {
-    const start = state.rise !== null ? Math.ceil(state.rise) : 0;
-    const end = state.set !== null ? Math.floor(state.set) : 1439;
-    if (state.minutes < start || state.minutes >= end) state.minutes = start;
+    const { start, end } = dayRange();
+    if (state.minutes >= Math.floor(end)) state.minutes = Math.ceil(start);
     state.playFrac = state.minutes;
   }
 }
@@ -269,18 +330,14 @@ function setPlaying(on) {
 // ---------- Loop ----------
 let last = performance.now();
 function tick(t) {
-  const dt = (t - last) / 1000;
+  const dt = Math.min((t - last) / 1000, 0.1);
   last = t;
   if (state.playing) {
-    const start = state.rise !== null ? Math.ceil(state.rise) : 0;
-    const end = state.set !== null ? Math.floor(state.set) : 1439;
+    const { start, end } = dayRange();
     state.playFrac += dt * state.speed;
-    if (state.playFrac >= end) {
-      if ($('loop').checked) state.playFrac = start;
-      else { state.playFrac = end; setPlaying(false); }
-    }
-    const m = Math.floor(state.playFrac);
-    if (m !== state.minutes) { state.minutes = m; updateSun(); }
+    if (state.playFrac >= end) state.playFrac = start; // loop the day while playing
+    state.minutes = state.playFrac;
+    updateSun();
   }
   controls.update();
   renderer.render(scene, camera);
