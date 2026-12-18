@@ -8,9 +8,9 @@ Open `docs/index.html` in a browser (Chrome, Edge or Firefox). No install or int
 
 - **Floating panel** (drag it by its title, collapse it with `–`): location, date and time.
 - **Location**: a dropdown of sites. Each site couples coordinates, time zone and its model; they are defined in `src/sites.js`.
-- **Presets**: shortest day, longest day, both equinoxes, now; and sunrise, 09:00, 12:00, 15:00, 18:00, sunset.
-- **Timelapse**: the slider scrubs through the day; *Play day* animates from sunrise to sunset.
-- **Model**: *Open .obj…* or drag an `.obj` file onto the window. *Reload site model* goes back to the selected site's own model.
+- **Jump to…**: shortest day, longest day, both equinoxes, now; and sunrise, 09:00, 12:00, 15:00, 18:00, sunset.
+- **Timelapse**: the slider scrubs through the day; ▶ animates from sunrise to sunset.
+- **⚙ Model** (bottom right): *Open .obj…* or drag an `.obj` file onto the window, rotate the model, or *Reload site model*. ⟲ resets the camera.
 - Mouse: left-drag to orbit, right-drag to pan, scroll to zoom.
 
 ## Model format

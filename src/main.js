@@ -173,9 +173,9 @@ function updateSun() {
   sunBall.position.copy(bounds.center).addScaledVector(dir, r * 2.2);
   sunBall.scale.setScalar(r * 0.06);
 
-  $('sunAlt').textContent = `${altitude.toFixed(1)}°`;
-  $('sunAz').textContent = `${azimuth.toFixed(1)}° (${compassWord(azimuth)})`;
-  $('night').hidden = up;
+  $('sunAlt').textContent = up ? `${altitude.toFixed(0)}°` : 'below horizon';
+  $('sunAz').textContent = up ? compassWord(azimuth) : '';
+  $('info').title = `Sun height ${altitude.toFixed(1)}°, direction ${azimuth.toFixed(1)}° from north`;
   const t = sunTimes(y, mo, d, state.lat, state.lon, state.timeZone);
   state.rise = t.rise; state.set = t.set;
   $('sunrise').textContent = fmtMin(t.rise);
@@ -217,33 +217,30 @@ function initUI() {
   $('slider').addEventListener('input', () => { state.minutes = +$('slider').value; updateSun(); });
   $('rotation').addEventListener('change', () => { state.rotation = +$('rotation').value || 0; applyRotation(); });
 
-  document.querySelectorAll('[data-preset]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const y = ymd()[0];
-      const p = b.dataset.preset;
-      if (p === 'now') {
-        const n = new Date();
-        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-          timeZone: state.timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
-        }).formatToParts(n).map((x) => [x.type, x.value]));
-        state.date = `${parts.year}-${parts.month}-${parts.day}`;
-        state.minutes = +parts.hour * 60 + +parts.minute;
-      } else {
-        state.date = `${y}-${p}`;
-      }
-      $('date').value = state.date;
-      updateSun();
-    }));
-  document.querySelectorAll('[data-time]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const t = b.dataset.time;
+  $('preset').addEventListener('change', () => {
+    const v = $('preset').value;
+    $('preset').value = '';
+    if (v === 'now') {
+      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+        timeZone: state.timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+      }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+      state.date = `${parts.year}-${parts.month}-${parts.day}`;
+      state.minutes = +parts.hour * 60 + +parts.minute;
+    } else if (v.startsWith('d:')) {
+      state.date = `${ymd()[0]}-${v.slice(2)}`;
+    } else if (v.startsWith('t:')) {
+      const t = v.slice(2);
       if (t === 'rise' && state.rise !== null) state.minutes = Math.ceil(state.rise);
       else if (t === 'set' && state.set !== null) state.minutes = Math.floor(state.set);
-      else if (t === 'noon') state.minutes = 12 * 60;
       else if (/^\d+$/.test(t)) state.minutes = +t * 60;
-      updateSun();
-    }));
-
+    }
+    $('date').value = state.date;
+    updateSun();
+  });
+  $('modelBtn').addEventListener('click', () => ($('modelMenu').hidden = !$('modelMenu').hidden));
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#modelMenu, #modelBtn')) $('modelMenu').hidden = true;
+  });
   $('play').addEventListener('click', () => setPlaying(!state.playing));
   $('speed').addEventListener('change', () => (state.speed = +$('speed').value));
 
@@ -282,7 +279,7 @@ function loadFile(file) {
 
 function setPlaying(on) {
   state.playing = on;
-  $('play').textContent = on ? '❚❚ Pause' : '▶ Play day';
+  $('play').textContent = on ? '❚❚' : '▶';
   if (on) {
     const start = state.rise !== null ? Math.ceil(state.rise) : 0;
     const end = state.set !== null ? Math.floor(state.set) : 1439;

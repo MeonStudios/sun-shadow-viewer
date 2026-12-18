@@ -5,100 +5,95 @@
 <title>Sun &amp; Shadow Viewer</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
-  #view { position: fixed; inset: 0; }
-  #panel { position: fixed; top: 16px; left: 16px; width: 300px; background: rgba(255,255,255,.92);
-    border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.25); backdrop-filter: blur(6px); user-select: none; }
-  #panelHead { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px;
-    cursor: move; font-weight: 600; border-bottom: 1px solid #ddd; }
-  #panel.collapsed #panelBody { display: none; }
-  #panel.collapsed #panelHead { border-bottom: 0; }
-  #panelBody { padding: 10px 12px 12px; display: grid; gap: 8px; }
-  label { display: grid; gap: 2px; font-size: 12px; color: #555; }
-  input, select { font: inherit; padding: 4px 6px; border: 1px solid #bbb; border-radius: 5px; }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  .row > label { flex: 1; }
-  button { font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid #aaa; border-radius: 5px;
-    background: #f4f4f4; cursor: pointer; }
-  button:hover { background: #e6e6e6; }
-  #collapse { width: 26px; padding: 2px; }
-  #play { font-weight: 600; }
-  h4 { margin: 4px 0 0; font-size: 12px; color: #333; text-transform: uppercase; letter-spacing: .04em; }
   *, *::before, *::after { box-sizing: border-box; }
-  #slider { width: 100%; margin: 0; }
-  .info { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; font-size: 13px; }
-  .info b { font-weight: 600; }
-  #night { background: #263049; color: #fff; padding: 4px 8px; border-radius: 5px; font-size: 12px; }
-  #message { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #b03a2e;
-    color: #fff; padding: 8px 14px; border-radius: 6px; }
-  #timeBadge { position: fixed; top: 16px; right: 16px; background: rgba(0,0,0,.55); color: #fff;
-    padding: 6px 12px; border-radius: 8px; font-size: 20px; font-variant-numeric: tabular-nums; pointer-events: none; }
-  .muted { color: #777; font-size: 12px; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 13px/1.35 system-ui, "Segoe UI", sans-serif; color: #222; }
+  #view { position: fixed; inset: 0; }
+  .card { background: rgba(255,255,255,.9); border-radius: 8px; box-shadow: 0 2px 12px rgba(0,0,0,.22); backdrop-filter: blur(6px); }
+  #panel { position: fixed; top: 12px; left: 12px; width: 232px; user-select: none; }
+  #panelHead { display: flex; align-items: center; justify-content: space-between; padding: 5px 8px 5px 10px; cursor: move; font-weight: 600; }
+  #panel.collapsed #panelBody { display: none; }
+  #panelBody { padding: 0 10px 10px; display: grid; gap: 6px; }
+  input, select, button { font: inherit; font-size: 12px; }
+  input, select { width: 100%; padding: 3px 5px; border: 1px solid #c4c4c4; border-radius: 5px; background: #fff; }
+  button { padding: 3px 8px; border: 1px solid #b5b5b5; border-radius: 5px; background: #f5f5f5; cursor: pointer; white-space: nowrap; }
+  button:hover { background: #e8e8e8; }
+  .icon { border: 0; background: none; padding: 2px 6px; font-size: 14px; line-height: 1; }
+  .row { display: flex; gap: 5px; align-items: center; }
+  #slider { width: 100%; margin: 2px 0; }
+  #play { width: 34px; }
+  #speed { width: auto; flex: 1; }
+  #loopLbl { display: flex; align-items: center; gap: 3px; font-size: 12px; color: #444; }
+  #loop { width: auto; margin: 0; }
+  #info { font-size: 12px; color: #444; font-variant-numeric: tabular-nums; }
+  #info b { color: #111; font-weight: 600; }
+  #timeBadge { position: fixed; top: 12px; right: 12px; background: rgba(0,0,0,.5); color: #fff;
+    padding: 4px 10px; border-radius: 7px; font-size: 18px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  #corner { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 6px; }
+  #corner > button { background: rgba(255,255,255,.85); box-shadow: 0 1px 6px rgba(0,0,0,.2); border: 0; }
+  #modelMenu { position: fixed; right: 12px; bottom: 46px; width: 240px; padding: 10px; display: grid; gap: 6px; }
+  #modelMenu label { display: grid; gap: 2px; font-size: 11px; color: #666; }
+  .muted { color: #777; font-size: 11px; }
+  #message { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); background: #b03a2e; color: #fff; padding: 6px 12px; border-radius: 6px; }
 </style>
 </head>
 <body>
 <div id="view"></div>
 <div id="timeBadge"><span id="timeLabel"></span></div>
-<div id="panel">
-  <div id="panelHead"><span>☀ Sun &amp; shadow</span><button id="collapse" title="Collapse">–</button></div>
+
+<div id="panel" class="card">
+  <div id="panelHead"><span>☀ Sun &amp; shadow</span><button id="collapse" class="icon" title="Collapse">–</button></div>
   <div id="panelBody">
-    <label>Location <select id="site"></select></label>
-    <div class="muted" id="siteInfo"></div>
+    <select id="site" title="Location"></select>
     <div class="row">
-      <label>Date <input id="date" type="date"></label>
-      <label>Time <input id="time" type="time"></label>
+      <input id="date" type="date" title="Date">
+      <input id="time" type="time" title="Time" style="width:108px;flex:none">
     </div>
-
-    <h4>Date presets</h4>
+    <select id="preset">
+      <option value="">Jump to…</option>
+      <optgroup label="Day">
+        <option value="d:12-21">Shortest day (21 Dec)</option>
+        <option value="d:06-21">Longest day (21 Jun)</option>
+        <option value="d:03-20">Spring equinox (20 Mar)</option>
+        <option value="d:09-22">Autumn equinox (22 Sep)</option>
+        <option value="now">Now</option>
+      </optgroup>
+      <optgroup label="Time">
+        <option value="t:rise">Sunrise</option>
+        <option value="t:9">09:00</option>
+        <option value="t:12">12:00</option>
+        <option value="t:15">15:00</option>
+        <option value="t:18">18:00</option>
+        <option value="t:set">Sunset</option>
+      </optgroup>
+    </select>
+    <input id="slider" type="range" min="0" max="1439" step="1" title="Time of day">
     <div class="row">
-      <button data-preset="12-21">Shortest day</button>
-      <button data-preset="06-21">Longest day</button>
-      <button data-preset="03-20">Spring equinox</button>
-      <button data-preset="09-22">Autumn equinox</button>
-      <button data-preset="now">Now</button>
-    </div>
-    <h4>Time presets</h4>
-    <div class="row">
-      <button data-time="rise">Sunrise</button>
-      <button data-time="9">09:00</button>
-      <button data-time="noon">12:00</button>
-      <button data-time="15">15:00</button>
-      <button data-time="18">18:00</button>
-      <button data-time="set">Sunset</button>
-    </div>
-
-    <h4>Timelapse</h4>
-    <input id="slider" type="range" min="0" max="1439" step="1">
-    <div class="row">
-      <button id="play">▶ Play day</button>
-      <select id="speed" title="Speed">
+      <button id="play" title="Play the day">▶</button>
+      <select id="speed" title="Timelapse speed">
         <option value="15">15 min/s</option>
         <option value="30">30 min/s</option>
-        <option value="60" selected>1 h/s</option>
-        <option value="120">2 h/s</option>
+        <option value="60" selected>1 hour/s</option>
+        <option value="120">2 hours/s</option>
       </select>
-      <label class="row" style="flex:0;display:flex;gap:3px;color:#333"><input id="loop" type="checkbox"> Loop</label>
+      <label id="loopLbl"><input id="loop" type="checkbox"> loop</label>
     </div>
-
-    <div class="info">
-      <span>Sun height</span><b id="sunAlt"></b>
-      <span>Direction</span><b id="sunAz"></b>
-      <span>Sunrise</span><b id="sunrise"></b>
-      <span>Sunset</span><b id="sunset"></b>
-    </div>
-    <div id="night" hidden>The sun is below the horizon.</div>
-
-    <h4>Model</h4>
-    <div class="muted">Loaded: <span id="modelName"></span></div>
-    <div class="row">
-      <button onclick="document.getElementById('file').click()">Open .obj…</button>
-      <button id="sample">Reload site model</button>
-      <button id="frame">Reset view</button>
-      <input id="file" type="file" accept=".obj" hidden>
-    </div>
-    <label>Model rotation (° clockwise, if the model's north is off) <input id="rotation" type="number" step="1"></label>
-    <div class="muted">Opening an .obj (or dragging one onto the window) shows it at the selected location until you reload.</div>
+    <div id="info">☀ <b id="sunAlt"></b> <span id="sunAz"></span> · ↑ <b id="sunrise"></b> ↓ <b id="sunset"></b></div>
   </div>
+</div>
+
+<div id="corner">
+  <button id="frame" title="Reset view">⟲</button>
+  <button id="modelBtn" title="Model settings">⚙ Model</button>
+</div>
+<div id="modelMenu" class="card" hidden>
+  <div class="muted">Loaded: <span id="modelName"></span><br><span id="siteInfo"></span></div>
+  <div class="row">
+    <button onclick="document.getElementById('file').click()">Open .obj…</button>
+    <button id="sample">Reload site model</button>
+    <input id="file" type="file" accept=".obj" hidden>
+  </div>
+  <label>Rotation (° clockwise, if north is off) <input id="rotation" type="number" step="1"></label>
+  <div class="muted">You can also drag an .obj file onto the window.</div>
 </div>
 <div id="message" hidden></div>
 <script>/*APP*/</script>
