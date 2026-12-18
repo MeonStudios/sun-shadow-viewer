@@ -2,9 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { sunPosition, zonedToUtc, sunTimes } from './sun.js';
-import sampleObj from './sample-house.obj';
-
-const DEFAULTS = { lat: 51.9914097, lon: 5.126387, timeZone: 'Europe/Amsterdam' };
+import { SITES } from './sites.js';
 const COLORS = { ground: 0x6fae4f, building: 0x9a9a9a, sky: 0xbfd9ee, night: 0x1c2333 };
 
 // ---------- Scene ----------
@@ -130,7 +128,7 @@ function makeLabel(text) {
 // ---------- State & UI ----------
 const now = new Date();
 const state = {
-  lat: DEFAULTS.lat, lon: DEFAULTS.lon, timeZone: DEFAULTS.timeZone,
+  site: SITES[0], lat: SITES[0].lat, lon: SITES[0].lon, timeZone: SITES[0].timeZone,
   date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
   minutes: 12 * 60,
   rotation: 0,
@@ -191,10 +189,12 @@ function compassWord(a) {
   return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(a / 45) % 8];
 }
 
-function parseCoords(text) {
-  const nums = (text.match(/-?\d+(\.\d+)?/g) || []).map(Number);
-  if (nums.length < 2 || Math.abs(nums[0]) > 90 || Math.abs(nums[1]) > 180) return null;
-  return { lat: nums[0], lon: nums[1] };
+function selectSite(site) {
+  Object.assign(state, { site, lat: site.lat, lon: site.lon, timeZone: site.timeZone, rotation: site.rotation || 0 });
+  $('site').value = site.id;
+  $('rotation').value = state.rotation;
+  $('siteInfo').textContent = `${site.lat.toFixed(5)}, ${site.lon.toFixed(5)} · ${site.timeZone}`;
+  setModel(site.model, site.modelName);
 }
 
 function alertBox(msg) {
@@ -206,26 +206,13 @@ function alertBox(msg) {
 }
 
 function initUI() {
-  $('coords').value = `${state.lat}, ${state.lon}`;
   $('date').value = state.date;
-  $('tz').value = state.timeZone;
-  $('rotation').value = state.rotation;
-
-  $('coords').addEventListener('change', () => {
-    const c = parseCoords($('coords').value);
-    if (!c) { alertBox('Enter coordinates as "latitude, longitude", e.g. 51.99, 5.13'); return; }
-    Object.assign(state, c);
-    $('coords').value = `${c.lat}, ${c.lon}`;
-    updateSun();
-  });
+  $('site').innerHTML = SITES.map((x) => `<option value="${x.id}">${x.name}</option>`).join('');
+  $('site').addEventListener('change', () => selectSite(SITES.find((x) => x.id === $('site').value)));
   $('date').addEventListener('change', () => { if ($('date').value) { state.date = $('date').value; updateSun(); } });
   $('time').addEventListener('change', () => {
     const [h, m] = $('time').value.split(':').map(Number);
     if (!isNaN(h)) { state.minutes = h * 60 + (m || 0); updateSun(); }
-  });
-  $('tz').addEventListener('change', () => {
-    try { new Intl.DateTimeFormat('en', { timeZone: $('tz').value }); state.timeZone = $('tz').value; updateSun(); }
-    catch { alertBox('Unknown time zone. Use a name like Europe/Amsterdam.'); $('tz').value = state.timeZone; }
   });
   $('slider').addEventListener('input', () => { state.minutes = +$('slider').value; updateSun(); });
   $('rotation').addEventListener('change', () => { state.rotation = +$('rotation').value || 0; applyRotation(); });
@@ -261,7 +248,7 @@ function initUI() {
   $('speed').addEventListener('change', () => (state.speed = +$('speed').value));
 
   $('file').addEventListener('change', (e) => loadFile(e.target.files[0]));
-  $('sample').addEventListener('click', () => setModel(sampleObj, 'sample-house.obj'));
+  $('sample').addEventListener('click', () => selectSite(state.site));
   $('frame').addEventListener('click', frameModel);
   window.addEventListener('dragover', (e) => e.preventDefault());
   window.addEventListener('drop', (e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
@@ -335,6 +322,6 @@ window.addEventListener('resize', resize);
 
 initUI();
 resize();
-setModel(sampleObj, 'sample-house.obj');
+selectSite(SITES[0]);
 requestAnimationFrame(tick);
 window.__app = { state, updateSun, setModel };

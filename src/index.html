@@ -42,15 +42,12 @@
 <div id="panel">
   <div id="panelHead"><span>☀ Sun &amp; shadow</span><button id="collapse" title="Collapse">–</button></div>
   <div id="panelBody">
-    <label>Coordinates (latitude, longitude)
-      <input id="coords" placeholder="51.99, 5.13" title="Paste from Google Maps, e.g. 51.9914, 5.1264">
-    </label>
+    <label>Location <select id="site"></select></label>
+    <div class="muted" id="siteInfo"></div>
     <div class="row">
       <label>Date <input id="date" type="date"></label>
       <label>Time <input id="time" type="time"></label>
     </div>
-    <label>Time zone <input id="tz" list="tzList"></label>
-    <datalist id="tzList"><option value="Europe/Amsterdam"><option value="Europe/London"><option value="UTC"></datalist>
 
     <h4>Date presets</h4>
     <div class="row">
@@ -95,12 +92,12 @@
     <div class="muted">Loaded: <span id="modelName"></span></div>
     <div class="row">
       <button onclick="document.getElementById('file').click()">Open .obj…</button>
-      <button id="sample">Sample house</button>
+      <button id="sample">Reload site model</button>
       <button id="frame">Reset view</button>
       <input id="file" type="file" accept=".obj" hidden>
     </div>
     <label>Model rotation (° clockwise, if the model's north is off) <input id="rotation" type="number" step="1"></label>
-    <div class="muted">Tip: you can also drag an .obj file onto the window.</div>
+    <div class="muted">Opening an .obj (or dragging one onto the window) shows it at the selected location until you reload.</div>
   </div>
 </div>
 <div id="message" hidden></div>
