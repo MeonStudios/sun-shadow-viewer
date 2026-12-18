@@ -161,15 +161,15 @@ function updateDay() {
   $('slider').min = Math.ceil(start);
   $('slider').max = Math.floor(end);
   state.minutes = THREE.MathUtils.clamp(state.minutes, Math.ceil(start), Math.floor(end));
-  $('sunrise').textContent = fmtMin(t.rise);
-  $('sunset').textContent = fmtMin(t.set);
+  $('sunrise').textContent = fmtMin(t.rise === null ? null : Math.ceil(t.rise));
+  $('sunset').textContent = fmtMin(t.set === null ? null : Math.floor(t.set));
   $('date').value = state.date;
   $('badgeDate').textContent = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
     .format(new Date(Date.UTC(y, mo - 1, d, 12)));
   const md = state.date.slice(5);
   const today = nowInZone().date;
-  document.querySelectorAll('#seasons button').forEach((b) =>
-    b.classList.toggle('active', b.dataset.day === 'today' ? state.date === today : b.dataset.day === md));
+  document.querySelectorAll('#seasons button').forEach((b) => b.classList.toggle('active', b.dataset.day === md));
+  $('today').classList.toggle('active', state.date === today);
   updateSun();
 }
 
@@ -180,7 +180,7 @@ function updateSun() {
   const alt = altitude * Math.PI / 180, az = azimuth * Math.PI / 180;
   const dir = new THREE.Vector3(Math.cos(alt) * Math.sin(az), Math.sin(alt), -Math.cos(alt) * Math.cos(az));
   const r = bounds.radius;
-  const up = altitude > 0;
+  const up = altitude > -1; // sunrise/sunset are defined at about -0.83°
 
   sun.position.copy(bounds.center).addScaledVector(dir, r * 3);
   sun.target.position.copy(bounds.center);
@@ -191,14 +191,14 @@ function updateSun() {
   cam.updateProjectionMatrix();
 
   // Fade light as the sun gets low so dawn/dusk look softer.
-  const k = THREE.MathUtils.clamp(altitude / 10, 0, 1);
+  const k = THREE.MathUtils.clamp((altitude + 1) / 11, 0, 1);
   sun.intensity = up ? 0.6 + 1.6 * k : 0;
   hemi.intensity = up ? 0.55 + 0.35 * k : 0.25;
   scene.background.set(COLORS.night).lerp(new THREE.Color(COLORS.sky), THREE.MathUtils.clamp((altitude + 6) / 12, 0, 1));
 
-  $('info').innerHTML = up
-    ? `Sun <b>${altitude.toFixed(0)}°</b> high, in the ${DIRECTIONS[Math.round(azimuth / 45) % 8]}`
-    : 'Sun is down';
+  $('info').innerHTML = !up ? 'Sun is down' : altitude < 1 ? 'Sun on the horizon'
+    : `Sun <b>${altitude.toFixed(0)}°</b> high, in the ${DIRECTIONS[Math.round(azimuth / 45) % 8]}`
+
   $('info').title = `Sun height ${altitude.toFixed(1)}°, direction ${azimuth.toFixed(1)}° from north`;
   const label = fmtMin(state.minutes);
   $('timeLabel').textContent = label;
@@ -232,22 +232,20 @@ function setMinutes(m) {
 function initUI() {
   const n = nowInZone();
   state.date = n.date;
+  state.minutes = n.minutes; // clamped to daylight by updateDay
   $('site').innerHTML = SITES.map((x) => `<option value="${x.id}">${x.name}</option>`).join('');
   $('site').hidden = SITES.length < 2;
   $('site').addEventListener('change', () => selectSite(SITES.find((x) => x.id === $('site').value)));
   $('date').addEventListener('change', () => { if ($('date').value) { state.date = $('date').value; updateDay(); } });
 
   document.querySelectorAll('#seasons button').forEach((b) =>
-    b.addEventListener('click', () => {
-      if (b.dataset.day === 'today') {
-        const t = nowInZone();
-        state.date = t.date;
-        state.minutes = t.minutes;
-      } else {
-        state.date = `${ymd()[0]}-${b.dataset.day}`;
-      }
-      updateDay();
-    }));
+    b.addEventListener('click', () => { state.date = `${ymd()[0]}-${b.dataset.day}`; updateDay(); }));
+  $('today').addEventListener('click', () => {
+    const t = nowInZone();
+    state.date = t.date;
+    state.minutes = t.minutes;
+    updateDay();
+  });
 
   $('slider').addEventListener('input', () => setMinutes(+$('slider').value));
   $('slider').addEventListener('keydown', (e) => {
@@ -317,9 +315,11 @@ function initUI() {
 
 function setPlaying(on) {
   state.playing = on;
-  $('icoPlay').hidden = on;
-  $('icoPause').hidden = !on;
+  $('icoPlay').toggleAttribute('hidden', on);
+  $('icoPause').toggleAttribute('hidden', !on);
   $('play').title = on ? 'Pause' : 'Play the day';
+  $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
+  $('play').classList.toggle('playing', on);
   if (on) {
     const { start, end } = dayRange();
     if (state.minutes >= Math.floor(end)) state.minutes = Math.ceil(start);

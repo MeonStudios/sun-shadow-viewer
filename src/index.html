@@ -22,13 +22,15 @@
   </div>
   <div id="panelBody">
     <select id="site" title="Location"></select>
-    <input id="date" type="date" title="Date">
+    <div class="row">
+      <input id="date" type="date" title="Date">
+      <button id="today" title="Go to today and the current time">Today</button>
+    </div>
     <div id="seasons" class="segmented">
       <button data-day="12-21" title="Shortest day, 21 December">Winter</button>
       <button data-day="03-20" title="Spring equinox, 20 March">Spring</button>
       <button data-day="06-21" title="Longest day, 21 June">Summer</button>
       <button data-day="09-22" title="Autumn equinox, 22 September">Autumn</button>
-      <button data-day="today" title="Today">Today</button>
     </div>
     <div class="row playrow">
       <button id="play" title="Play the day" aria-label="Play">
@@ -44,8 +46,8 @@
     </div>
     <input id="slider" type="range" min="0" max="1439" step="1" title="Time of day (sunrise to sunset)">
     <div class="row ends">
-      <button class="link" id="toRise" title="Jump to sunrise">↑ <span id="sunrise"></span></button>
-      <button class="link" id="toSet" title="Jump to sunset"><span id="sunset"></span> ↓</button>
+      <button class="link" id="toRise" title="Jump to sunrise">Sunrise <span id="sunrise"></span></button>
+      <button class="link" id="toSet" title="Jump to sunset">Sunset <span id="sunset"></span></button>
     </div>
     <div id="info"></div>
   </div>
