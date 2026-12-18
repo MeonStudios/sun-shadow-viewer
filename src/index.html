@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sun &amp; Shadow Viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  #view { position: fixed; inset: 0; }
+  #panel { position: fixed; top: 16px; left: 16px; width: 300px; background: rgba(255,255,255,.92);
+    border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.25); backdrop-filter: blur(6px); user-select: none; }
+  #panelHead { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px;
+    cursor: move; font-weight: 600; border-bottom: 1px solid #ddd; }
+  #panel.collapsed #panelBody { display: none; }
+  #panel.collapsed #panelHead { border-bottom: 0; }
+  #panelBody { padding: 10px 12px 12px; display: grid; gap: 8px; }
+  label { display: grid; gap: 2px; font-size: 12px; color: #555; }
+  input, select { font: inherit; padding: 4px 6px; border: 1px solid #bbb; border-radius: 5px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row > label { flex: 1; }
+  button { font: inherit; font-size: 12px; padding: 4px 8px; border: 1px solid #aaa; border-radius: 5px;
+    background: #f4f4f4; cursor: pointer; }
+  button:hover { background: #e6e6e6; }
+  #collapse { width: 26px; padding: 2px; }
+  #play { font-weight: 600; }
+  h4 { margin: 4px 0 0; font-size: 12px; color: #333; text-transform: uppercase; letter-spacing: .04em; }
+  *, *::before, *::after { box-sizing: border-box; }
+  #slider { width: 100%; margin: 0; }
+  .info { display: grid; grid-template-columns: auto 1fr; gap: 0 10px; font-size: 13px; }
+  .info b { font-weight: 600; }
+  #night { background: #263049; color: #fff; padding: 4px 8px; border-radius: 5px; font-size: 12px; }
+  #message { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #b03a2e;
+    color: #fff; padding: 8px 14px; border-radius: 6px; }
+  #timeBadge { position: fixed; top: 16px; right: 16px; background: rgba(0,0,0,.55); color: #fff;
+    padding: 6px 12px; border-radius: 8px; font-size: 20px; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .muted { color: #777; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="timeBadge"><span id="timeLabel"></span></div>
+<div id="panel">
+  <div id="panelHead"><span>☀ Sun &amp; shadow</span><button id="collapse" title="Collapse">–</button></div>
+  <div id="panelBody">
+    <label>Coordinates (latitude, longitude)
+      <input id="coords" placeholder="51.99, 5.13" title="Paste from Google Maps, e.g. 51.9914, 5.1264">
+    </label>
+    <div class="row">
+      <label>Date <input id="date" type="date"></label>
+      <label>Time <input id="time" type="time"></label>
+    </div>
+    <label>Time zone <input id="tz" list="tzList"></label>
+    <datalist id="tzList"><option value="Europe/Amsterdam"><option value="Europe/London"><option value="UTC"></datalist>
+
+    <h4>Date presets</h4>
+    <div class="row">
+      <button data-preset="12-21">Shortest day</button>
+      <button data-preset="06-21">Longest day</button>
+      <button data-preset="03-20">Spring equinox</button>
+      <button data-preset="09-22">Autumn equinox</button>
+      <button data-preset="now">Now</button>
+    </div>
+    <h4>Time presets</h4>
+    <div class="row">
+      <button data-time="rise">Sunrise</button>
+      <button data-time="9">09:00</button>
+      <button data-time="noon">12:00</button>
+      <button data-time="15">15:00</button>
+      <button data-time="18">18:00</button>
+      <button data-time="set">Sunset</button>
+    </div>
+
+    <h4>Timelapse</h4>
+    <input id="slider" type="range" min="0" max="1439" step="1">
+    <div class="row">
+      <button id="play">▶ Play day</button>
+      <select id="speed" title="Speed">
+        <option value="15">15 min/s</option>
+        <option value="30">30 min/s</option>
+        <option value="60" selected>1 h/s</option>
+        <option value="120">2 h/s</option>
+      </select>
+      <label class="row" style="flex:0;display:flex;gap:3px;color:#333"><input id="loop" type="checkbox"> Loop</label>
+    </div>
+
+    <div class="info">
+      <span>Sun height</span><b id="sunAlt"></b>
+      <span>Direction</span><b id="sunAz"></b>
+      <span>Sunrise</span><b id="sunrise"></b>
+      <span>Sunset</span><b id="sunset"></b>
+    </div>
+    <div id="night" hidden>The sun is below the horizon.</div>
+
+    <h4>Model</h4>
+    <div class="muted">Loaded: <span id="modelName"></span></div>
+    <div class="row">
+      <button onclick="document.getElementById('file').click()">Open .obj…</button>
+      <button id="sample">Sample house</button>
+      <button id="frame">Reset view</button>
+      <input id="file" type="file" accept=".obj" hidden>
+    </div>
+    <label>Model rotation (° clockwise, if the model's north is off) <input id="rotation" type="number" step="1"></label>
+    <div class="muted">Tip: you can also drag an .obj file onto the window.</div>
+  </div>
+</div>
+<div id="message" hidden></div>
+<script>/*APP*/</script>
+</body>
+</html>

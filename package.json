@@ -1,0 +1,16 @@
+{
+  "name": "sun-shadow-viewer",
+  "version": "1.0.0",
+  "description": "See sun and shadows on a 3D model of your future house and garden",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  },
+  "type": "module",
+  "private": true
+}
