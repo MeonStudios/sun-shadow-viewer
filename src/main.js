@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
 import { sunPosition, zonedToUtc, sunTimes } from './sun.js';
 import { SITES } from 'virtual:sites';
-const COLORS = { ground: 0x6fae4f, building: 0x9a9a9a, sky: 0xbfd9ee, night: 0x1c2333 };
+const COLORS = { ground: new THREE.Color().setRGB(0.35, 0.62, 0.25, THREE.SRGBColorSpace).getHex(), // same green as the house model's ground
+  building: 0x9a9a9a, sky: 0xbfd9ee, night: 0x1c2333 };
 
 // ---------- Scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -25,13 +27,14 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.03;
+sun.shadow.normalBias = 0.08;
 scene.add(sun, sun.target);
 
 
 const groundMat = new THREE.MeshLambertMaterial({ color: COLORS.ground });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), groundMat);
 ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.03; // just below y=0 so a model's own ground surface wins
 ground.receiveShadow = true;
 scene.add(ground);
 
@@ -42,21 +45,50 @@ const buildingMat = new THREE.MeshLambertMaterial({ color: COLORS.building, side
 let model = null;
 let bounds = { center: new THREE.Vector3(), radius: 20 };
 
-function setModel(text, name) {
+/** Flat-shaded material for a colour from the model's .mtl (or the default grey). */
+const materialCache = new Map();
+function flatMaterial(src) {
+  if (!src) return buildingMat;
+  const key = src.name || src.uuid;
+  if (!materialCache.has(key)) {
+    const opacity = src.opacity ?? 1;
+    materialCache.set(key, new THREE.MeshLambertMaterial({
+      color: src.color ? src.color.clone() : COLORS.building,
+      side: THREE.DoubleSide,
+      transparent: opacity < 1,
+      opacity,
+      depthWrite: opacity >= 1,
+    }));
+  }
+  return materialCache.get(key);
+}
+
+function setModel(text, name, mtlText) {
   let obj;
   try {
-    obj = new OBJLoader().parse(text);
+    const loader = new OBJLoader();
+    if (mtlText) {
+      const materials = new MTLLoader().parse(mtlText, '');
+      materials.preload();
+      loader.setMaterials(materials);
+    }
+    obj = loader.parse(text);
   } catch (e) {
     alertBox(`Could not read ${name}: ${e.message}`);
     return;
   }
+  materialCache.clear();
   let meshes = 0;
   obj.traverse((o) => {
     if (o.isMesh) {
       meshes++;
       if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
-      o.material = buildingMat;
-      o.castShadow = o.receiveShadow = true;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const flat = mats.map((m) => (mtlText ? flatMaterial(m) : buildingMat));
+      o.material = Array.isArray(o.material) ? flat : flat[0];
+      // See-through parts (glass) let the sun through, so they don't cast shadows.
+      o.castShadow = flat.every((m) => !m.transparent);
+      o.receiveShadow = true;
     }
   });
   if (!meshes) { alertBox(`${name} contains no faces.`); return; }
@@ -73,22 +105,35 @@ function applyRotation() {
   if (!model) return;
   model.rotation.y = -state.rotation * Math.PI / 180;
   model.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(model);
+  // Size the view on the buildings; ignore flat ground surfaces the model may include.
+  const box = new THREE.Box3();
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    const b = new THREE.Box3().setFromObject(o);
+    if (b.max.y - b.min.y > 0.2) box.union(b);
+  });
+  if (box.isEmpty()) box.setFromObject(model);
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   bounds = { center: sphere.center.clone().setY(0), radius: Math.max(sphere.radius, 5) };
   const size = Math.max(bounds.radius * 60, 600);
   scene.fog = new THREE.Fog(scene.background.getHex(), bounds.radius * 6, bounds.radius * 25);
   ground.scale.set(size, size, 1);
-  ground.position.set(bounds.center.x, 0, bounds.center.z);
+  ground.position.set(bounds.center.x, ground.position.y, bounds.center.z);
   buildCompass();
   if (state.date) updateSun();
 }
 
 function frameModel() {
-  const r = bounds.radius;
-  camera.position.set(bounds.center.x + r * 1.6, r * 1.8, bounds.center.z + r * 2.2);
-  controls.target.copy(bounds.center);
-  camera.far = r * 80;
+  // A site can set "focus" (x, z, radius in model metres) to open zoomed in on its main house.
+  const f = state.site && state.site.focus;
+  const c = f ? new THREE.Vector3(f.x ?? 0, 0, f.z ?? 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), model ? model.rotation.y : 0) : bounds.center;
+  const r = f ? f.radius ?? 20 : bounds.radius;
+  // "viewFrom": compass bearing (degrees) the camera looks from; default south-east.
+  const from = ((f && f.viewFrom) ?? 144) * Math.PI / 180;
+  const dist = r * Math.hypot(1.6, 2.2);
+  camera.position.set(c.x + dist * Math.sin(from), r * 1.8, c.z - dist * Math.cos(from));
+  controls.target.copy(c);
+  camera.far = Math.max(r, bounds.radius) * 80;
   camera.updateProjectionMatrix();
   controls.update();
 }
@@ -223,7 +268,7 @@ function selectSite(site) {
   Object.assign(state, { site, lat: site.lat, lon: site.lon, timeZone: site.timeZone, rotation: site.rotation || 0 });
   $('site').value = site.id;
   $('site').title = `${site.lat.toFixed(5)}, ${site.lon.toFixed(5)} · ${site.timeZone}`;
-  setModel(site.obj, site.model);
+  setModel(site.obj, site.model, site.mtl);
   updateDay();
 }
 

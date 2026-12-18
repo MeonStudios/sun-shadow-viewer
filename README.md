@@ -19,7 +19,7 @@ Plain-text Wavefront **OBJ** with these conventions:
 | | |
 |---|---|
 | Units | metres |
-| Up | +Y (ground at y = 0) |
+| Up | +Y (ground at y = 0; the model may include its own ground surface) |
 | North | −Z |
 | East | +X |
 
@@ -31,7 +31,7 @@ Put the `.obj` file in `models/` and rebuild. Each site couples a location with 
 { "name": "Our new house", "model": "our-house.obj", "lat": 51.9914097, "lon": 5.126387, "timeZone": "Europe/Amsterdam", "rotation": 0 }
 ```
 
-`rotation` is in degrees clockwise, for a model whose north is off. An `.obj` in `models/` that isn't listed is added automatically with the first site's location. See [MODEL-GUIDE.md](MODEL-GUIDE.md) for how to get Claude to make a model of your house.
+`rotation` is in degrees clockwise, for a model whose north is off. Optional `"focus": { "x": 0, "z": 0, "radius": 22, "viewFrom": 327 }` opens the view zoomed in on a point of the model (metres), seen from a compass bearing. Colours come from the model's `.mtl` file when it has one (put it next to the `.obj`); see-through materials (`d` below 1) don't cast shadows. Without an `.mtl`, buildings are grey. An `.obj` in `models/` that isn't listed is added automatically with the first site's location. See [MODEL-GUIDE.md](MODEL-GUIDE.md) for how to get Claude to make a model of your house.
 
 ## Develop
 

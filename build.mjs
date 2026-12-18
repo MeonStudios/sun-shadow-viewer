@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, existsSync } from 'fs';
 
 // Sites = locations coupled to a model. Defined in models/sites.json; any .obj in models/
 // that isn't listed there is added automatically, using the first site's location.
@@ -14,7 +14,11 @@ function loadSites() {
   }
   return listed.map((s, i) => {
     if (!files.includes(s.model)) throw new Error(`models/sites.json: ${s.model} not found in models/`);
-    return { id: `site${i}`, rotation: 0, ...s, obj: readFileSync(`models/${s.model}`, 'utf8') };
+    const obj = readFileSync(`models/${s.model}`, 'utf8');
+    // Bundle the material library (colours) when the OBJ references one that exists.
+    const lib = obj.match(/^mtllib\s+(.+?)\s*$/m);
+    const mtl = lib && existsSync(`models/${lib[1]}`) ? readFileSync(`models/${lib[1]}`, 'utf8') : null;
+    return { id: `site${i}`, rotation: 0, ...s, obj, mtl };
   });
 }
 

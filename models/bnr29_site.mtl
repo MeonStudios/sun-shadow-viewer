@@ -1,0 +1,63 @@
+newmtl house_gray
+Ka 0 0 0
+Kd 0.62 0.62 0.62
+Ks 0 0 0
+d 1.0
+illum 1
+
+newmtl ground_green
+Ka 0 0 0
+Kd 0.35 0.62 0.25
+Ks 0 0 0
+d 1.0
+illum 1
+
+newmtl fence_wood
+Ka 0 0 0
+Kd 0.45 0.3 0.18
+Ks 0 0 0
+d 1.0
+illum 1
+
+newmtl hedge_green
+Ka 0 0 0
+Kd 0.18 0.4 0.16
+Ks 0 0 0
+d 1.0
+illum 1
+
+newmtl tree_trunk
+Ka 0 0 0
+Kd 0.36 0.25 0.15
+Ks 0 0 0
+d 1.0
+illum 1
+
+newmtl tree_crown
+Ka 0 0 0
+Kd 0.25 0.52 0.22
+Ks 0 0 0
+d 1.0
+illum 1
+
+newmtl wood
+Ka 0 0 0
+Kd 0.5 0.34 0.2
+Ks 0 0 0
+d 1.0
+illum 1
+
+newmtl glass_roof
+Ka 0 0 0
+Kd 0.75 0.85 0.92
+Ks 0 0 0
+d 0.5
+illum 1
+
+newmtl furniture
+Ka 0 0 0
+Kd 0.85 0.8 0.72
+Ks 0 0 0
+d 1.0
+illum 1
+

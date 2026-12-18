@@ -1,10 +1,16 @@
 [
   {
-    "name": "Home plot (sample house)",
-    "model": "sample-house.obj",
+    "name": "Hoef en Haag",
+    "model": "bnr29_site.obj",
     "lat": 51.9914097,
     "lon": 5.126387,
     "timeZone": "Europe/Amsterdam",
-    "rotation": 0
+    "rotation": 0,
+    "focus": {
+      "x": 0,
+      "z": 0,
+      "radius": 22,
+      "viewFrom": 327
+    }
   }
 ]
