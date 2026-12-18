@@ -78,6 +78,7 @@ function setModel(text, name, mtlText) {
     return;
   }
   materialCache.clear();
+  groundMat.color.set(COLORS.ground);
   let meshes = 0;
   obj.traverse((o) => {
     if (o.isMesh) {
@@ -85,6 +86,8 @@ function setModel(text, name, mtlText) {
       if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const flat = mats.map((m) => (mtlText ? flatMaterial(m) : buildingMat));
+      // Extend the model's own ground colour to the surrounding ground plane.
+      mats.forEach((m) => { if (mtlText && /maaiveld|ground|terrain/i.test(m.name || '') && m.color) groundMat.color.copy(m.color); });
       o.material = Array.isArray(o.material) ? flat : flat[0];
       // See-through parts (glass) let the sun through, so they don't cast shadows.
       o.castShadow = flat.every((m) => !m.transparent);

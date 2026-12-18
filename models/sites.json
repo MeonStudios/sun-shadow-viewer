@@ -12,5 +12,18 @@
       "radius": 22,
       "viewFrom": 327
     }
+  },
+  {
+    "name": "Eindhoven",
+    "model": "AIR_Bosrijk_W23_omgeving.obj",
+    "lat": 51.4456286,
+    "lon": 5.4168803,
+    "timeZone": "Europe/Amsterdam",
+    "rotation": 0,
+    "focus": {
+      "x": 0,
+      "z": 0,
+      "radius": 22
+    }
   }
 ]

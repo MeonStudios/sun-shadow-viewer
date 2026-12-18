@@ -1,0 +1,84 @@
+newmtl dak_woningen
+Ka 0.620 0.620 0.600
+Kd 0.620 0.620 0.600
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl gevel_woningen
+Ka 0.300 0.300 0.320
+Kd 0.300 0.300 0.320
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl dak_woningen_3laags
+Ka 0.620 0.620 0.600
+Kd 0.620 0.620 0.600
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl gevel_woningen_3laags
+Ka 0.240 0.260 0.300
+Kd 0.240 0.260 0.300
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl dak_W23
+Ka 0.950 0.550 0.150
+Kd 0.950 0.550 0.150
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl gevel_W23
+Ka 0.850 0.400 0.100
+Kd 0.850 0.400 0.100
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl dak_bijgebouwen_aanname
+Ka 0.550 0.620 0.400
+Kd 0.550 0.620 0.400
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl gevel_bijgebouwen_aanname
+Ka 0.450 0.380 0.300
+Kd 0.450 0.380 0.300
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl tuinafscheiding
+Ka 0.700 0.600 0.450
+Kd 0.700 0.600 0.450
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl boomkruin
+Ka 0.250 0.500 0.200
+Kd 0.250 0.500 0.200
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl stam
+Ka 0.400 0.280 0.160
+Kd 0.400 0.280 0.160
+Ks 0 0 0
+d 1
+illum 1
+
+newmtl maaiveld
+Ka 0.720 0.800 0.550
+Kd 0.720 0.800 0.550
+Ks 0 0 0
+d 1
+illum 1
+
