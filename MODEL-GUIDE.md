@@ -28,9 +28,9 @@ The viewer reads simple OBJ files. Claude can write these directly. Give it the 
 >
 > Put the south-west corner of my house at x = 0, z = 0. Reply with the OBJ content only.
 
-Save the reply as `my-house.obj` and open it in the viewer. If the house points the wrong way, set *Model rotation* or ask Claude to rotate it.
+Save the reply as `models/my-house.obj`, add it to `models/sites.json` and run `npm run build`. If the house points the wrong way, set `rotation` in `sites.json` or ask Claude to rotate it.
 
 ## Tips
 
-- Plans often aren't aligned exactly north. Measure the angle on a map and enter it as *Model rotation* (degrees clockwise).
+- Plans often aren't aligned exactly north. Measure the angle on a map and enter it as `rotation` in `models/sites.json` (degrees clockwise).
 - If parts look black or see-through, ask Claude to "fix the face winding so all normals point outwards".

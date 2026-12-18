@@ -76,7 +76,8 @@ function applyRotation() {
   const box = new THREE.Box3().setFromObject(model);
   const sphere = box.getBoundingSphere(new THREE.Sphere());
   bounds = { center: sphere.center.clone().setY(0), radius: Math.max(sphere.radius, 5) };
-  const size = Math.max(bounds.radius * 8, 100);
+  const size = Math.max(bounds.radius * 60, 600);
+  scene.fog = new THREE.Fog(scene.background.getHex(), bounds.radius * 6, bounds.radius * 25);
   ground.scale.set(size, size, 1);
   ground.position.set(bounds.center.x, 0, bounds.center.z);
   buildCompass();
@@ -87,7 +88,7 @@ function frameModel() {
   const r = bounds.radius;
   camera.position.set(bounds.center.x + r * 1.6, r * 1.8, bounds.center.z + r * 2.2);
   controls.target.copy(bounds.center);
-  camera.far = r * 40;
+  camera.far = r * 80;
   camera.updateProjectionMatrix();
   controls.update();
 }
@@ -104,7 +105,7 @@ function buildCompass() {
   mesh.position.set(c.x, 0.03, c.z - r);
   compass.add(mesh);
   const label = makeLabel('N');
-  label.position.set(c.x, r * 0.12, c.z - r - r * 0.33);
+  label.position.set(c.x, r * 0.25, c.z - r - r * 0.33);
   label.scale.setScalar(r * 0.18);
   compass.add(label);
 }
@@ -113,12 +114,20 @@ function makeLabel(text) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 128;
   const ctx = cv.getContext('2d');
+  ctx.shadowColor = 'rgba(0,0,0,.35)';
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(64, 64, 52, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
   ctx.fillStyle = '#c0392b';
   ctx.font = 'bold 96px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, 64, 70);
   const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
 }
 
@@ -161,6 +170,7 @@ function updateDay() {
   $('slider').min = Math.ceil(start);
   $('slider').max = Math.floor(end);
   state.minutes = THREE.MathUtils.clamp(state.minutes, Math.ceil(start), Math.floor(end));
+  if (state.playing) state.playFrac = state.minutes;
   $('sunrise').textContent = fmtMin(t.rise === null ? null : Math.ceil(t.rise));
   $('sunset').textContent = fmtMin(t.set === null ? null : Math.floor(t.set));
   $('date').value = state.date;
@@ -175,7 +185,9 @@ function updateDay() {
 
 function updateSun() {
   const [y, mo, d] = ymd();
-  const utc = zonedToUtc(y, mo, d, 0, 0, state.timeZone) + state.minutes * 60000;
+  // Convert clock time (not time since midnight) so clock-change days are right.
+  const h = Math.floor(state.minutes / 60);
+  const utc = zonedToUtc(y, mo, d, h, 0, state.timeZone) + (state.minutes - h * 60) * 60000;
   const { altitude, azimuth } = sunPosition(utc, state.lat, state.lon);
   const alt = altitude * Math.PI / 180, az = azimuth * Math.PI / 180;
   const dir = new THREE.Vector3(Math.cos(alt) * Math.sin(az), Math.sin(alt), -Math.cos(alt) * Math.cos(az));
@@ -195,6 +207,7 @@ function updateSun() {
   sun.intensity = up ? 0.6 + 1.6 * k : 0;
   hemi.intensity = up ? 0.55 + 0.35 * k : 0.25;
   scene.background.set(COLORS.night).lerp(new THREE.Color(COLORS.sky), THREE.MathUtils.clamp((altitude + 6) / 12, 0, 1));
+  if (scene.fog) scene.fog.color.copy(scene.background);
 
   $('info').innerHTML = !up ? 'Sun is down' : altitude < 1 ? 'Sun on the horizon'
     : `Sun <b>${altitude.toFixed(0)}°</b> high, in the ${DIRECTIONS[Math.round(azimuth / 45) % 8]}`
@@ -236,7 +249,9 @@ function initUI() {
   $('site').innerHTML = SITES.map((x) => `<option value="${x.id}">${x.name}</option>`).join('');
   $('site').hidden = SITES.length < 2;
   $('site').addEventListener('change', () => selectSite(SITES.find((x) => x.id === $('site').value)));
-  $('date').addEventListener('change', () => { if ($('date').value) { state.date = $('date').value; updateDay(); } });
+  $('date').addEventListener('change', () => {
+    if ($('date').value) { state.date = $('date').value; updateDay(); } else $('date').value = state.date;
+  });
 
   document.querySelectorAll('#seasons button').forEach((b) =>
     b.addEventListener('click', () => { state.date = `${ymd()[0]}-${b.dataset.day}`; updateDay(); }));
@@ -249,15 +264,20 @@ function initUI() {
 
   $('slider').addEventListener('input', () => setMinutes(+$('slider').value));
   $('slider').addEventListener('keydown', (e) => {
-    if (e.key === 'PageUp' || e.key === 'PageDown') {
+    const steps = { PageUp: 15, PageDown: -15, ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 };
+    if (e.key in steps) {
       e.preventDefault();
-      setMinutes(Math.round(state.minutes) + (e.key === 'PageUp' ? 15 : -15));
+      setMinutes(Math.round(state.minutes) + steps[e.key]);
     }
   });
   $('time').addEventListener('change', () => {
     const m = $('time').value.trim().match(/^(\d{1,2})(?:[:.h]?(\d{2}))?$/);
-    if (m && +m[1] < 24 && +(m[2] || 0) < 60) setMinutes(+m[1] * 60 + +(m[2] || 0));
-    else alertBox('Type a time like 14:30');
+    if (m && +m[1] < 24 && +(m[2] || 0) < 60) {
+      const v = +m[1] * 60 + +(m[2] || 0);
+      const { start, end } = dayRange();
+      if (v < Math.ceil(start) || v > Math.floor(end)) alertBox(`The sun is down at ${fmtMin(v)}, so this shows ${v < start ? 'sunrise' : 'sunset'}.`);
+      setMinutes(v);
+    } else alertBox('Type a time like 14:30');
     $('time').value = fmtMin(state.minutes);
   });
   $('time').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('time').blur(); });
@@ -308,6 +328,7 @@ function initUI() {
     drag = null;
     head.classList.remove('dragging');
   });
+  head.addEventListener('pointercancel', () => { drag = null; head.classList.remove('dragging'); });
   $('collapse').addEventListener('click', toggle);
   window.addEventListener('resize', clampPanel);
   clampPanel();

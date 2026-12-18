@@ -6,12 +6,11 @@ See where the sun shines and where shadows fall on a 3D model of a house and gar
 
 Open `docs/index.html` in a browser (Chrome, Edge or Firefox). No install or internet connection is needed: everything is in that one file.
 
-- **Floating panel** (drag it by its title, collapse it with `–`): location, date and time.
-- **Location**: a dropdown of sites. Each site couples coordinates, time zone and its model; they are defined in `src/sites.js`.
-- **Jump to…**: shortest day, longest day, both equinoxes, now; and sunrise, 09:00, 12:00, 15:00, 18:00, sunset.
-- **Timelapse**: the slider scrubs through the day; ▶ animates from sunrise to sunset.
-- **⚙ Model** (bottom right): *Open .obj…* or drag an `.obj` file onto the window, rotate the model, or *Reload site model*. ⟲ resets the camera.
-- Mouse: left-drag to orbit, right-drag to pan, scroll to zoom.
+- **Floating panel** (drag it by its title, click the title to collapse it): date, *Today*, season buttons (shortest day, equinoxes, longest day), play/pause, the time and the day slider.
+- **Time**: drag the slider (sunrise to sunset), use the arrow keys (5 min) or PageUp/PageDown (15 min), or click the time and type e.g. `14:30`. *Sunrise* / *Sunset* below the slider jump to those moments.
+- **Timelapse**: ▶ plays the day in a loop; choose Slow, Normal or Fast.
+- **Location**: shown as a dropdown once there is more than one site.
+- Mouse: left-drag to orbit, right-drag to pan, scroll to zoom. *Reset view* (bottom right) brings the camera back.
 
 ## Model format
 
@@ -24,19 +23,29 @@ Plain-text Wavefront **OBJ** with these conventions:
 | North | −Z |
 | East | +X |
 
-If a model's north is off, use *Model rotation* in the panel. See [MODEL-GUIDE.md](MODEL-GUIDE.md) for how to get Claude to make a model of your house.
+### Adding a model / location
+
+Put the `.obj` file in `models/` and rebuild. Each site couples a location with a model and is listed in `models/sites.json`:
+
+```json
+{ "name": "Our new house", "model": "our-house.obj", "lat": 51.9914097, "lon": 5.126387, "timeZone": "Europe/Amsterdam", "rotation": 0 }
+```
+
+`rotation` is in degrees clockwise, for a model whose north is off. An `.obj` in `models/` that isn't listed is added automatically with the first site's location. See [MODEL-GUIDE.md](MODEL-GUIDE.md) for how to get Claude to make a model of your house.
 
 ## Develop
 
 ```
 npm install
-npm run build   # src/ -> docs/index.html (single self-contained file)
+npm run build   # src/ + models/ -> docs/index.html (single self-contained file)
 ```
 
 - `src/sun.js` – sun position (NOAA algorithm), sunrise/sunset, time-zone handling
-- `src/sites.js` – the list of locations and their models
+- `models/` – the `.obj` models and `sites.json`
+- `src/style.css` – panel styling
 - `src/main.js` – Three.js scene, UI and timelapse
 - `src/index.html` – page and panel layout
-- `tools/make_sample.py` – generates `src/sample-house.obj`
+- `tools/make_sample.py` – generates `models/sample-house.obj` (`python3 tools/make_sample.py models/sample-house.obj`)
+- `tools/screenshot.sh` – headless Chrome screenshot of the built page
 
 The built site lives in `docs/`, so it can be served by GitHub Pages (Settings → Pages → branch `main`, folder `/docs`).

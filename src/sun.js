@@ -64,10 +64,9 @@ export function sunTimes(y, mo, d, lat, lon, timeZone) {
 }
 
 function computeSunTimes(y, mo, d, lat, lon, timeZone) {
-  const midnight = zonedToUtc(y, mo, d, 0, 0, timeZone);
   let rise = null, set = null, prev = null;
   for (let m = 0; m <= 1440; m += 2) {
-    const alt = sunPosition(midnight + m * 60000, lat, lon).altitude + 0.27;
+    const alt = sunPosition(zonedToUtc(y, mo, d, Math.floor(m / 60), m % 60, timeZone), lat, lon).altitude + 0.27;
     if (prev !== null) {
       if (prev < 0 && alt >= 0 && rise === null) rise = m - 2 + (2 * -prev) / (alt - prev);
       if (prev >= 0 && alt < 0) set = m - 2 + (2 * prev) / (prev - alt);
