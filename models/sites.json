@@ -1,0 +1,10 @@
+[
+  {
+    "name": "Home plot (sample house)",
+    "model": "sample-house.obj",
+    "lat": 51.9914097,
+    "lon": 5.126387,
+    "timeZone": "Europe/Amsterdam",
+    "rotation": 0
+  }
+]

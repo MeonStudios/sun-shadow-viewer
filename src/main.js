@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { sunPosition, zonedToUtc, sunTimes } from './sun.js';
-import { SITES } from './sites.js';
+import { SITES } from 'virtual:sites';
 const COLORS = { ground: 0x6fae4f, building: 0x9a9a9a, sky: 0xbfd9ee, night: 0x1c2333 };
 
 // ---------- Scene ----------
@@ -28,8 +28,6 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
 
-const sunBall = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshBasicMaterial({ color: 0xffd23f }));
-scene.add(sunBall);
 
 const groundMat = new THREE.MeshLambertMaterial({ color: COLORS.ground });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), groundMat);
@@ -69,7 +67,6 @@ function setModel(text, name) {
   state.modelName = name;
   applyRotation();
   frameModel();
-  document.getElementById('modelName').textContent = name;
 }
 
 function applyRotation() {
@@ -169,9 +166,6 @@ function updateSun() {
   sun.intensity = up ? 0.6 + 1.6 * k : 0;
   hemi.intensity = up ? 0.55 + 0.35 * k : 0.25;
   scene.background.set(COLORS.night).lerp(new THREE.Color(COLORS.sky), THREE.MathUtils.clamp((altitude + 6) / 12, 0, 1));
-  sunBall.visible = up;
-  sunBall.position.copy(bounds.center).addScaledVector(dir, r * 2.2);
-  sunBall.scale.setScalar(r * 0.06);
 
   $('sunAlt').textContent = up ? `${altitude.toFixed(0)}°` : 'below horizon';
   $('sunAz').textContent = up ? compassWord(azimuth) : '';
@@ -192,9 +186,8 @@ function compassWord(a) {
 function selectSite(site) {
   Object.assign(state, { site, lat: site.lat, lon: site.lon, timeZone: site.timeZone, rotation: site.rotation || 0 });
   $('site').value = site.id;
-  $('rotation').value = state.rotation;
-  $('siteInfo').textContent = `${site.lat.toFixed(5)}, ${site.lon.toFixed(5)} · ${site.timeZone}`;
-  setModel(site.model, site.modelName);
+  $('site').title = `${site.lat.toFixed(5)}, ${site.lon.toFixed(5)} · ${site.timeZone}`;
+  setModel(site.obj, site.model);
 }
 
 function alertBox(msg) {
@@ -215,7 +208,6 @@ function initUI() {
     if (!isNaN(h)) { state.minutes = h * 60 + (m || 0); updateSun(); }
   });
   $('slider').addEventListener('input', () => { state.minutes = +$('slider').value; updateSun(); });
-  $('rotation').addEventListener('change', () => { state.rotation = +$('rotation').value || 0; applyRotation(); });
 
   $('preset').addEventListener('change', () => {
     const v = $('preset').value;
@@ -237,18 +229,10 @@ function initUI() {
     $('date').value = state.date;
     updateSun();
   });
-  $('modelBtn').addEventListener('click', () => ($('modelMenu').hidden = !$('modelMenu').hidden));
-  document.addEventListener('pointerdown', (e) => {
-    if (!e.target.closest('#modelMenu, #modelBtn')) $('modelMenu').hidden = true;
-  });
   $('play').addEventListener('click', () => setPlaying(!state.playing));
   $('speed').addEventListener('change', () => (state.speed = +$('speed').value));
 
-  $('file').addEventListener('change', (e) => loadFile(e.target.files[0]));
-  $('sample').addEventListener('click', () => selectSite(state.site));
   $('frame').addEventListener('click', frameModel);
-  window.addEventListener('dragover', (e) => e.preventDefault());
-  window.addEventListener('drop', (e) => { e.preventDefault(); loadFile(e.dataTransfer.files[0]); });
 
   // Draggable, collapsible panel
   const panel = $('panel');
@@ -269,12 +253,6 @@ function initUI() {
     panel.classList.toggle('collapsed');
     $('collapse').textContent = panel.classList.contains('collapsed') ? '+' : '–';
   });
-}
-
-function loadFile(file) {
-  if (!file) return;
-  if (!/\.obj$/i.test(file.name)) { alertBox('Please choose an .obj file.'); return; }
-  file.text().then((t) => setModel(t, file.name));
 }
 
 function setPlaying(on) {
